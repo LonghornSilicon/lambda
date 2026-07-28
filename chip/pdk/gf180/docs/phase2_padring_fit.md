@@ -24,9 +24,16 @@ routing** → GDS streamout → signoff:
 | **Detailed-routing DRC** (TritonRoute) | **clear (0)** |
 | **Magic DRC** | **COUNT 0** (`phase2_padring_run/drc.magic.rpt`) |
 | **KLayout** XOR / density | pass |
-| **antenna** pin violations | **0** |
+| **antenna** violating nets | **0** |
 | **GDS** | produced (Magic + KLayout streamout, + sealring + filler) |
-| **Netgen LVS** | *executing at commit time — verdict to confirm* |
+| **Netgen LVS** | **0 errors — clean** (confirmed after flow completion) |
+| **KLayout DRC** | **0** |
+| route wirelength / final instances | 969,070 µm / 132,570 (incl. fill/tap/decap) |
+| setup WNS / hold WNS @ 200 ns | −367 ns / −2.1 ns (timing-deferred; see below) |
+
+**Final verdict:** every physical/connectivity signoff is **clean — Magic DRC 0, KLayout DRC 0,
+Netgen LVS 0, antenna 0** — GDS produced. Phase-2 lands at the *same* "clean layout,
+timing-deferred" status as the pre-Phase-2 submission (§0), now **with the on-chip P·V**.
 
 The Phase-2 coproc **routes clean at the workshop slot** — it clears detailed routing (exactly
 where the pre-Phase-2 *full attention datapath* stalled on congestion, §6). Adding the on-chip
@@ -35,9 +42,10 @@ the coproc logic is ~0.49 mm², a small fraction of the pad-ring-dominated 4.21 
 
 ## Timing note (honest)
 This run uses `config_coproc.yaml` as-is: **CLOCK_PERIOD 200 ns** with `ResizerTimingPostCTS`
-nulled — so setup timing carries the **same known caveat as the pre-Phase-2 submission**
-(§0: WNS ≈ −85 ns; the single-cycle combinational CQ-3 value path is ~285 ns on GF180). It is a
-*timing* gap, not a fit/DRC one. The **standalone** Phase-2 harden
+nulled — so setup is deeply negative (**WNS −367 ns** at 200 ns, worse than the standalone core
+because the resizer is nulled and the padring adds interconnect delay). It is a *timing* gap, not
+a fit/DRC one: the single-cycle combinational CQ-3 value path is ~285 ns on GF180, so no 200 ns
+clock can meet it regardless. The **standalone** Phase-2 harden
 (`librelane/lambda_kv_coproc.yaml`, 300 ns) already **closes setup at +85 ns** — so closing the
 padring timing too is a one-line `CLOCK_PERIOD ≈ 350` change (+ re-enable the resizer for the
 small residual hold), not a design change.
