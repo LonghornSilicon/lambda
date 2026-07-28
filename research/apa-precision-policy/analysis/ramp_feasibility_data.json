@@ -1,0 +1,38 @@
+{
+  "_provenance": "Measured 2026-07-27 on spark-bd9f (aarch64). Silicon: yosys 0.62 synth of src/blocks/acu/mate/rtl/mate_pv.sv (N=8) to gf180mcu_fd_sc_mcu7t5v0 tt_025C_5v00, chip area um^2 (see ramp_perlayer_alloc.py / the VW sweep command in findings). Software: real Qwen2-1.5B weights + activations (6 calib sentences), ramp_perlayer_alloc.py and ramp_scalefold_test.py.",
+  "silicon_area_vs_weight_width": {
+    "module": "mate_pv", "N": 8, "pdk": "gf180mcuD tt_025C_5v00", "unit": "um2",
+    "points": [
+      {"VW": 4, "area": 111294.4448},
+      {"VW": 5, "area": 119572.544},
+      {"VW": 6, "area": 130050.2336},
+      {"VW": 8, "area": 148744.5568}
+    ]
+  },
+  "perlayer_alloc": {
+    "note": "full data in ramp_perlayer_qwen15b.json; here the headline",
+    "model": "Qwen2-1.5B", "n_layers": 28,
+    "per_layer_w4_relerr_spread_maxmin": 1.17, "per_layer_w4_relerr_cv_pct": 3.9,
+    "uniform_w4_relerr": 0.18297, "ramp_w4_relerr": 0.18000, "error_reduction_pct": 1.6,
+    "ramp_bitmap_budget4_upgraded_layers": [17]
+  },
+  "scale_folding": {
+    "model": "Qwen2-1.5B", "metric": "mean per-linear rel Frobenius err of GEMM output, 6 calib seqs",
+    "sweep": [
+      {"wbits": 4, "abits": 8,  "alpha": 0.3, "base": 0.1806, "fold": 0.1665, "change_pct": -7.8},
+      {"wbits": 4, "abits": 8,  "alpha": 0.5, "base": 0.1806, "fold": 0.1829, "change_pct":  1.3},
+      {"wbits": 4, "abits": 8,  "alpha": 0.7, "base": 0.1806, "fold": 0.2414, "change_pct": 33.7},
+      {"wbits": 4, "abits": 4,  "alpha": 0.5, "base": 0.6186, "fold": 0.3922, "change_pct": -36.6},
+      {"wbits": 4, "abits": 12, "alpha": 0.5, "base": 0.1647, "fold": 0.1811, "change_pct": 10.0}
+    ],
+    "w4a8_perproj_alpha05": [
+      {"proj": "q_proj",    "base": 0.1581, "fold": 0.1676},
+      {"proj": "k_proj",    "base": 0.1345, "fold": 0.1465},
+      {"proj": "v_proj",    "base": 0.1897, "fold": 0.1674},
+      {"proj": "o_proj",    "base": 0.2131, "fold": 0.2004},
+      {"proj": "gate_proj", "base": 0.1276, "fold": 0.1470},
+      {"proj": "up_proj",   "base": 0.1937, "fold": 0.1696},
+      {"proj": "down_proj", "base": 0.2477, "fold": 0.2817}
+    ]
+  }
+}
