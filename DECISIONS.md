@@ -26,8 +26,12 @@
   coprocessor and the full `lambda_acu` datapath · **RTL + functional sim done** (cocotb `test-coproc`,
   5 seeds, on-chip output streamed out bit-identical, rel_err 9e-5–4.4e-4 vs fp64 reference);
   **standalone GF180 harden closes clean** (DRC/LVS/antenna 0, setup +85.1 ns @ 300 ns — fixes the
-  §0 submission timing gap, 0.64 mm² at D=2/L=2; `librelane/lambda_kv_coproc.yaml`). Full padring
-  Chip-flow fit with Phase-2 still to re-confirm · 2026-07-27.
+  §0 submission timing gap, 0.64 mm² at D=2/L=2; `librelane/lambda_kv_coproc.yaml`). **Full padring
+  Chip flow now CLOSED (2026-07-28):** fits + routes clean (logic ~0.49 mm² in the 4.21 mm² core),
+  DRC/LVS/antenna 0, and **setup closes at all 9 corners** (ss_125C +9.66 ns, tt +165, ff +234) at
+  350 ns + a 25 ns setup-slack-margin. Diagnosis: clock bump alone plateaued (a looser clock made ss
+  *worse* — OpenROAD optimizes the nom corner and recovers area at the loose target; the setup-margin
+  is what closed ss). Phase 2 is full-chip submission-grade · 2026-07-27/28.
 - **Tapeout = SSCS Chipathon 2026 on GF180MCU** (LibreLane multi-macro padring), NOT Sky130 · the
   2026 shuttle PDK is GF180 · 2026-07-21. Sky130 stays as the flagship/dev-vehicle proof.
 - **Tapeout boundary = the decode attention datapath** (Q·Kᵀ→softmax→P·V + KVE + TIU + ACU gate) ·

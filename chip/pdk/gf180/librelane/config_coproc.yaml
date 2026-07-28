@@ -17,14 +17,12 @@
 meta:
   version: 3
   flow: Chip
-  substituting_steps:
-    # The post-CTS timing/repair resizer over-buffers max-transition (slew)
-    # violations on the loose 200 ns clock's high-fanout fp16 nets and cycles
-    # without converging at the coprocessor's ~60 % utilization (no room for the
-    # repair buffers). Timing is met trivially at 200 ns, so drop that refinement
-    # step; the flow routes directly. (Any residual max-slew shows as a warning,
-    # not a signoff DRC error.)
-    OpenROAD.ResizerTimingPostCTS: null
+  # Post-CTS timing resizer RE-ENABLED (2026-07-27) for the Phase-2 timing-close
+  # run. At the previous 200 ns clock it was nulled because it over-buffered the
+  # high-fanout fp16 nets and cycled without converging. At the 350 ns clock below
+  # the timing requirement is looser, so it needs far fewer/smaller repair buffers
+  # and converges — closing the single-cycle combinational CQ-3 value path
+  # (~285 ns on GF180) that made setup negative at 200 ns.
 
 DESIGN_NAME: chip_top
 
@@ -82,12 +80,21 @@ IGNORE_DISCONNECTED_MODULES:
 - gf180mcu_ws_ip__id
 - gf180mcu_ws_ip__logo
 
-# Clock — the padring clk pad feeds the core clk. 40 ns (25 MHz) matches the
-# fork; the ACU fp16 blocks are the critical paths and may need retiming (they
-# closed standalone at 180-260 ns) — raise CLOCK_PERIOD if setup fails.
+# Clock — the padring clk pad feeds the core clk. 350 ns (2.9 MHz). Phase-2 closes
+# setup at tt (+174 ns) and ff (+258 ns); ss_125C_4v50 was the only miss (−13 ns @ 350,
+# −17 @ 400 — a LOOSER clock made ss WORSE, because OpenROAD optimizes the NOM corner and
+# recovers area at the loose target, starving ss). Fix = the setup-slack-margin below
+# (force the resizer to over-buffer at nom so headroom reaches ss), NOT more clock.
+# (SPI throughput is independent of this compute clock — host clocks SPI separately.)
 CLOCK_PORT: clk_PAD
 CLOCK_NET: clk_pad/Y
-CLOCK_PERIOD: 200
+CLOCK_PERIOD: 350
+
+# Setup-slack margins: over-optimize the nominal corner by 25 ns so the ss_125C_4v50
+# signoff corner (which the nom-targeted resizer otherwise leaves ~−15 ns) closes.
+PL_RESIZER_SETUP_SLACK_MARGIN: 25
+GRT_RESIZER_SETUP_SLACK_MARGIN: 25
+RUN_POST_GRT_RESIZER_TIMING: true
 
 PL_RESIZER_HOLD_SLACK_MARGIN: 0.35
 GRT_RESIZER_HOLD_SLACK_MARGIN: 0.3

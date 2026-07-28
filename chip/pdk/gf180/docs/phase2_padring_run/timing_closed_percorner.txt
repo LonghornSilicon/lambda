@@ -1,0 +1,6 @@
+# Phase-2 padring — timing-CLOSED signoff (run-tag phase2_ssm, 350ns + 25ns setup-slack-margin)
+# Per-corner worst setup slack (max.rpt), post-PnR STA:
+  max_tt_025C_5v00 : 165.273010 ns
+  max_ss_125C_4v50 : 9.657896 ns
+  max_ff_n40C_5v50 : 233.591415 ns
+# hold WNS +0.21 ns; Magic DRC 0; KLayout DRC 0; Netgen LVS 0; antenna 0; GDS produced (97 MB).

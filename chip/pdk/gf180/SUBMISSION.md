@@ -77,7 +77,7 @@ independently of the compute clock).
 
 Reproduce: `chip/pdk/gf180/scripts/submit_coproc.sh`.
 
-### 0.1 Phase 2 — on-chip P·V + inverse-WHT (RTL + sim done; hardening pending)
+### 0.1 Phase 2 — on-chip P·V + inverse-WHT (fits AND fully timing-closed)
 
 The compressor above offloads the *KV cache* but leaves all attention math to the host.
 **Phase 2** extends `lambda_kv_coproc` so the chip also runs the **P·V reduction on-die**: the
@@ -103,9 +103,22 @@ GF180 LibreLane Classic macro (`librelane/lambda_kv_coproc.yaml`, `harden.sh lam
 clock** (closes with margin — and *fixes* the §0 submission timing gap, which was −85.6 ns at the
 fork's 200 ns clock, by giving the ~285 ns combinational CQ-3 value path a realistic period), 38,020
 instances / **0.64 mm²** die → GDS+LEF produced. So the Phase-2 core is timing-clean and small.
-**Still pending:** the full **padring Chip flow** (`submit_coproc.sh`) at Dh=2/L=2 with Phase-2 — the
-§6 fixed-4.21 mm²-core routing-fit must be re-confirmed with the added fp16 P·V before Phase 2 is
-full-chip submission-grade (the standalone 0.64 mm² leaves wide margin, so the fit is expected to hold).
+**Full padring Chip flow — CLOSED (2026-07-28).** The Phase-2 coprocessor was taken through the
+complete LibreLane **Chip** flow on the workshop padring (`config_coproc.yaml` + `submit_coproc.sh`;
+wafer.space GF180 1.8.0, arm64). It **fits and routes clean** (coproc logic ~0.49 mm² in the
+4.21 mm² core — clears detailed routing, where the pre-Phase-2 *full* datapath stalled, §6) with
+**Magic DRC 0 · KLayout DRC 0 · Netgen LVS 0 · antenna 0**, GDS produced. **Timing now CLOSES at all
+9 corners** — worst setup slack **ss_125C_4v50 +9.66 ns**, tt +165 ns, ff +234 ns; hold +0.21 ns —
+at a **350 ns clock with a 25 ns setup-slack-margin**. (Diagnosis worth recording: bumping the clock
+alone plateaued — 200 ns → −367 ns, 350 ns → −13 ns, 400 ns → −17 ns; a *looser* clock made the ss
+corner *worse* because OpenROAD optimizes the nominal corner and recovers area at the loose target,
+starving ss. The fix was the setup-slack-margin forcing over-buffering at nominal, not more period.)
+So **Phase 2 is full-chip submission-grade**: fits, DRC/LVS/antenna-clean, and fully timing-closed —
+a strict improvement over the §0 pre-Phase-2 submission's −85.6 ns timing gap. Per-corner evidence:
+`chip/pdk/gf180/docs/phase2_padring_run/timing_closed_{metrics.json,percorner.txt}`.
+
+The **standalone core** result below remains valid as the block-level proof; the padring numbers
+above are the full-chip sign-off.
 
 ---
 
