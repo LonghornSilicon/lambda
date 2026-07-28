@@ -78,6 +78,20 @@ test-coproc:
 	    COMPILE_ARGS="-g2012" \
 	    SIM_BUILD=sim_build_coproc
 
+# Gate-level sim of the hardened coproc netlist (post-route GF180 std cells, D=2/L=2)
+# driven over SPI — proves the synthesized+placed+routed gates compute the compress +
+# on-chip P·V + inverse-WHT. Needs the coproc harden run (harden.sh lambda_kv_coproc)
+# + the fetched gf180 cell verilog. Override COPROC_NL / GF180_GLVLOG if paths differ.
+GF180_GLVLOG ?= $(shell dirname $(shell find $(HOME)/.ciel -name gf180mcu_fd_sc_mcu7t5v0.v -path '*gf180mcuD*' 2>/dev/null | head -1))
+COPROC_NL    ?= ../librelane/runs/coproc_phase2/54-openroad-fillinsertion/lambda_kv_coproc.nl.v
+test-coproc-gls:
+	$(MAKE) -f Makefile.cocotb \
+	    TOPLEVEL=lambda_kv_coproc \
+	    MODULE=test_coproc_gls \
+	    VERILOG_SOURCES="timescale.v $(GF180_GLVLOG)/primitives.v $(GF180_GLVLOG)/gf180mcu_fd_sc_mcu7t5v0.v $(COPROC_NL)" \
+	    COMPILE_ARGS="-g2012 -DFUNCTIONAL" \
+	    SIM_BUILD=sim_build_gls
+
 test-all: test-smoke test-fullchip
 
 # ----- GF180 gate-level end-to-end (the full compute-datapath deliverable) --
