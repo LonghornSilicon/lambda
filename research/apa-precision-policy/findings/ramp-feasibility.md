@@ -93,9 +93,31 @@ Uniform α was modest and *mixed* (down_proj hurt). Grid-searching **α per proj
 | ALL | 0.173 | 0.3 uniform | 0.162 | −6.0% |
 
 Per-projection α gives **−8.1% aggregate** W4A8 GEMM error (vs −6.0% uniform), consistent across
-projections (only down_proj — fed by the SwiGLU-gated activation — resists). **This is the form to
-implement:** a per-projection-α Scale Folding weight-prep pass, zero silicon. `n=8` calib seqs;
-GEMM-reconstruction proxy (validate on PPL before shipping).
+projections (only down_proj — fed by the SwiGLU-gated activation — resists). `n=8` calib seqs;
+GEMM-reconstruction proxy.
+
+### Experiment 4 — the fold as a real pass, verified end-to-end on PPL
+`scalefold_pass.py` implements Scale Folding as an offline weight-prep pass and proves it on real
+Qwen2-1.5B. The **realizable** fold granularity (not the per-Linear idealization above): q/k/v share
+`input_layernorm`, gate/up share `post_attention_layernorm`, so each group gets ONE shared scale s,
+folded as `norm.γ /= s ; W[:,j] *= s[j]`. o_proj/down_proj aren't fed by a norm → left unfolded.
+28 layers × 2 groups = **56 groups folded**, α=0.3.
+
+|  | fp32 PPL | W4A8 PPL |
+|---|---|---|
+| baseline (no fold) | 10.8535 | 44.388 |
+| **folded** | 10.8535 | **33.559** |
+
+- **(a) Exactness — PASS:** folded fp32 PPL == baseline fp32 PPL to **Δ = 0.0000%**. The fold is
+  mathematically lossless (absorbed into RMSNorm γ + weights), so it's safe to apply unconditionally.
+- **(b) Benefit — W4A8 perplexity −24.4%** (44.39 → 33.56). The per-GEMM ~8% compounds across the
+  network into a large PPL gain. **Zero silicon.**
+
+Caveats: W4A8 fake-quant = W4 per-output-channel + A8 per-tensor (a simple baseline; per-tensor
+activation quant is where SmoothQuant helps most — a per-token activation scheme would show less);
+PPL on one ~300-token passage; fixed α=0.3 (per-group grid-search would refine). o_proj/down_proj
+unfolded (a fuller SmoothQuant folds o←v). But exactness is proven and the direction is strong:
+**Scale Folding is a real, free, drop-in weight-prep pass for Lambda's W4A8 flow.**
 
 ## Recommendation (compiler work)
 1. **Do not** add variable weight precision to silicon (dead + off-chip anyway).

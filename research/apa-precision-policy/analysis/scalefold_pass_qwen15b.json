@@ -1,0 +1,10 @@
+{
+  "alpha": 0.3,
+  "groups_folded": 56,
+  "base_fp_ppl": 10.85347951918757,
+  "base_w4a8_ppl": 44.38797110089589,
+  "fold_fp_ppl": 10.853476931516713,
+  "fold_w4a8_ppl": 33.558795443922314,
+  "exactness_rel_delta": 2.38418550630063e-07,
+  "w4a8_ppl_improvement_pct": 24.39664483055187
+}
