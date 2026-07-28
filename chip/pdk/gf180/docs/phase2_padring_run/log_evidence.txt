@@ -1,0 +1,7 @@
+# Phase-2 padring run — key log evidence (run-tag phase2_padring, 2026-07-28T02:18Z)
+[01:52:28] INFO     Check for Routing DRC errors clear.           checker.py:131
+[INFO ANT-0001] Found 0 pin violations.                                         
+[INFO GPL-0006] Number of instances:             45161                          
+[INFO GPL-0037] Total instances area:       489353.984 um^2                     
+[INFO IFP-0103] Total instances area:           2758448.022 um^2                
+[INFO IFP-0105] Number of instances:                  17998                     

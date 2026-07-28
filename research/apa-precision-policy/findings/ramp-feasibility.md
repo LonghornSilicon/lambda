@@ -76,6 +76,27 @@ a **real but modest ~8% win, only at tuned α=0.3** (α=0.5 is a wash, α=0.7 a 
 the weights — both offline. So it's a **compiler/weight-prep** step, no new hardware.
 Caveats: per-GEMM reconstruction proxy (not PPL); α needs per-model tuning (AWQ grid-searches it).
 
+### Experiment 3b — per-projection α grid-search (the AWQ trick)
+Uniform α was modest and *mixed* (down_proj hurt). Grid-searching **α per projection type**
+(`ramp_scalefold_perproj.py`, real Qwen2-1.5B, 8 calib seqs) makes it consistent and larger:
+
+| proj | baseline | best α | folded | change |
+|---|---|---|---|---|
+| q_proj | 0.155 | 0.3 | 0.140 | −9.7% |
+| k_proj | 0.131 | 0.2 | 0.117 | −10.6% |
+| v_proj | 0.179 | 0.2 | 0.138 | **−22.9%** |
+| o_proj | 0.203 | 0.5 | 0.193 | −5.1% |
+| gate_proj | 0.127 | 0.3 | 0.124 | −2.8% |
+| up_proj | 0.185 | 0.4 | 0.166 | −9.9% |
+| down_proj | 0.228 | 0.3 | 0.233 | +2.1% |
+| **ALL** | 0.173 | per-proj | 0.159 | **−8.1%** |
+| ALL | 0.173 | 0.3 uniform | 0.162 | −6.0% |
+
+Per-projection α gives **−8.1% aggregate** W4A8 GEMM error (vs −6.0% uniform), consistent across
+projections (only down_proj — fed by the SwiGLU-gated activation — resists). **This is the form to
+implement:** a per-projection-α Scale Folding weight-prep pass, zero silicon. `n=8` calib seqs;
+GEMM-reconstruction proxy (validate on PPL before shipping).
+
 ## Recommendation (compiler work)
 1. **Do not** add variable weight precision to silicon (dead + off-chip anyway).
 2. **Add Scale Folding to the host weight-prep / compiler flow** (fold into RMSNorm γ +

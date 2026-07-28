@@ -1,0 +1,22 @@
+{
+  "per_proj_best_alpha": {
+    "q_proj": 0.3,
+    "k_proj": 0.2,
+    "v_proj": 0.2,
+    "o_proj": 0.5,
+    "gate_proj": 0.3,
+    "up_proj": 0.4,
+    "down_proj": 0.3
+  },
+  "mean_base": 0.17251405201624243,
+  "mean_fold_perproj": 0.15859989472189728,
+  "mean_fold_uniform03": 0.16211903950541603,
+  "alphas": [
+    0.0,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5
+  ]
+}
