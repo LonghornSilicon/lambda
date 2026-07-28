@@ -12,16 +12,22 @@ the compiler at build time)? RAMP has two separable ideas: (1) per-layer **weigh
 bit-width allocation** via an RL policy, and (2) **Scale Folding** (SmoothQuant/AWQ-style
 migration of activation outliers into weights). We evaluated both on **real Qwen2-1.5B**.
 
-## TL;DR verdict
+## TL;DR verdict (updated after hardening — see Experiment 5)
 | RAMP idea | On chip | On host / compiler | Verdict |
 |---|---|---|---|
 | **Per-layer weight bit allocation** | +34% MAC area (up to W8) | can't exploit on fixed-W4 chip | **DEAD** |
-| **Scale Folding** | n/a (it's offline) | **−8% W4A8 GEMM err at tuned α, ZERO silicon** | **KEEP — host/compiler only** |
+| **Scale Folding** | n/a (it's offline) | **neutral-to-negative under Lambda's real per-token A8 + ChannelQuant** (the −8/−24% was a *per-tensor-quant artifact*) | **DEAD for Lambda** |
 | RL-policy *methodology* | — | redirect to per-tile/KV axis (the APA line) | reuse elsewhere |
 
-**Bottom line:** RAMP's headline (per-layer allocation) is not worth it for Lambda. Its
-Scale Folding sub-trick is a cheap **compiler-side** win (~8% weight-path error reduction,
-no hardware) and is worth adding to the weight-prep flow. Track this under compiler work.
+**Bottom line (post-hardening):** **RAMP is fully closed for Lambda.** Per-layer allocation is
+dead (layers too uniform + fixed-W4 chip). Scale Folding *looked* like a free win (−24% W4A8 PPL)
+but that was measured against a **per-tensor** activation-quant baseline; hardened against Lambda's
+**actual per-token INT8 + ChannelQuant KV** it is **neutral-to-negative at every α** (Experiment 5)
+— per-token quant already absorbs the activation outliers SmoothQuant migrates, so folding only
+makes the W4 weights harder. The fold is mathematically correct (lossless, Δ=0.0000%), just useless
+here. **Retracted:** the earlier "implement Scale Folding as a weight-prep pass" recommendation.
+The pass code stays as a documented negative result. Only the RL-policy *idea* survives, redirected
+to the per-tile/KV precision axis (the existing APA line).
 
 ---
 
@@ -113,19 +119,44 @@ folded as `norm.γ /= s ; W[:,j] *= s[j]`. o_proj/down_proj aren't fed by a norm
 - **(b) Benefit — W4A8 perplexity −24.4%** (44.39 → 33.56). The per-GEMM ~8% compounds across the
   network into a large PPL gain. **Zero silicon.**
 
-Caveats: W4A8 fake-quant = W4 per-output-channel + A8 per-tensor (a simple baseline; per-tensor
-activation quant is where SmoothQuant helps most — a per-token activation scheme would show less);
-PPL on one ~300-token passage; fixed α=0.3 (per-group grid-search would refine). o_proj/down_proj
-unfolded (a fuller SmoothQuant folds o←v). But exactness is proven and the direction is strong:
-**Scale Folding is a real, free, drop-in weight-prep pass for Lambda's W4A8 flow.**
+Caveat that turned out to be load-bearing: this used **A8 per-tensor** fake-quant — the baseline
+where SmoothQuant helps most. Lambda uses **per-token A8** (see Experiment 5), which flips the result.
+
+### Experiment 5 — HARDENED against Lambda's real quant scheme (the result flips)
+`scalefold_lambda_verify.py` re-runs the fold using Lambda's **actual** quant, via the repo's
+fp16-exact codec `src/blocks/kve/analysis/channelquant_hw.py`: **per-token INT8** activations
+(`q_per_token_hw`, dim=-1) for the GEMMs + the **ChannelQuant KV codec** (cq4+: per-channel grouped
+G=128 INT4 keys + fp16 outliers, per-token INT4 values) in attention. Real Qwen2-1.5B:
+
+| condition | PPL |
+|---|---|
+| fp reference (no quant) | 10.72 |
+| ChannelQuant KV only (fp GEMM) | 11.31 (near-lossless, as advertised) |
+| GEMM W4A8 **per-token**, no fold | 14.41 |
+| GEMM W4A8 **per-token**, folded (α=0.3) | 14.97 → **−3.8% (fold HURTS)** |
+| full Lambda (W4A8 + ChannelQuant KV), no fold | 16.92 |
+| full Lambda, folded (α=0.3) | 16.81 → **+0.6% (noise)** |
+
+α-sweep under Lambda's scheme (GEMM / full): α=0.1 **−15.9% / −17.8%**, α=0.2 −4.0% / −0.8%,
+α=0.3 −3.8% / +0.6%, α=0.4 −3.7% / +0.5%. **No α is positive on the GEMM; best end-to-end is +0.6%
+(noise).** Exactness re-confirmed (folded fp PPL == ref, Δ=0.0000%).
+
+**Why it flips:** per-token INT8 already gives each token its own activation scale, so it absorbs the
+per-channel activation outliers SmoothQuant migrates. With nothing left to migrate, folding only
+pushes magnitude into the aggressive W4 weights and makes them *harder* to quantize. The −24% (Exp 4)
+was purely an artifact of the weaker **per-tensor** A8 baseline. **Verdict: Scale Folding is DEAD for
+Lambda.**
 
 ## Recommendation (compiler work)
 1. **Do not** add variable weight precision to silicon (dead + off-chip anyway).
-2. **Add Scale Folding to the host weight-prep / compiler flow** (fold into RMSNorm γ +
-   weights, grid-search α ~0.2–0.4). Expected ~8% W4A8 error reduction, zero area. Validate
-   on PPL before committing (this study is a GEMM-error proxy).
+2. **Do NOT add Scale Folding** — hardened against Lambda's real per-token A8 + ChannelQuant it is
+   neutral-to-negative at every α (Exp 5). Earlier "add it" recommendation **retracted**. The pass
+   (`scalefold_pass.py`) stays as a documented, reproducible **negative result**.
 3. **Redirect the RL-policy idea** to the axis where Lambda has diversity — per-tile / KV
    precision (`precision_controller`, KV tiers), i.e. the existing APA line, not weights.
+
+**Meta-lesson:** a quant "win" must be measured against the *target's actual quant granularity*.
+Per-tensor vs per-token A8 was the difference between "+24% free win" and "dead."
 
 ## Reproduce
 ```sh
@@ -134,6 +165,8 @@ MDL=<hf snapshot of Qwen/Qwen2-1.5B (weights+config+tokenizer)>
 ccenv/bin/python research/apa-precision-policy/analysis/ramp_perlayer_alloc.py --model-dir $MDL \
     --out research/apa-precision-policy/analysis/ramp_perlayer_qwen15b.json
 ccenv/bin/python research/apa-precision-policy/analysis/ramp_scalefold_test.py --model-dir $MDL --alpha 0.3
+ccenv/bin/python research/apa-precision-policy/analysis/scalefold_pass.py --model-dir $MDL --alpha 0.3   # Exp 4 (per-tensor baseline: -24%)
+ccenv/bin/python research/apa-precision-policy/analysis/scalefold_lambda_verify.py --model-dir $MDL --alpha 0.3 --tier cq4+  # Exp 5 (Lambda scheme: dead)
 ccenv/bin/python research/apa-precision-policy/analysis/make_ramp_figures.py
 
 # silicon area sweep (needs docker + librelane 3.0.5 image + gf180 PDK)

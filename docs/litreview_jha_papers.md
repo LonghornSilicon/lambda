@@ -81,13 +81,17 @@ feature set. **Rating: Low-Medium** (context + future host runtime).
 - **Per-layer allocation → DEAD** for Lambda. Silicon: +34% MAC area (up to W8). Software: layers
   too uniform (1.17× sensitivity spread) → only 1.6% error reduction, ~0 bit saving; and a fixed-W4
   chip can't spend *more* bits anyway. Dead on host and chip.
-- **Scale Folding → KEEP (host/compiler only).** −7.8% W4A8 GEMM error at tuned α=0.3 (α=0.5 wash,
-  0.7 hurts); A4/A12 controls validate the mechanism. **Zero silicon** — folds into RMSNorm γ +
-  weights offline. A cheap weight-prep win; validate on PPL before committing.
+- **Scale Folding → DEAD for Lambda (hardened).** It *looked* like a free win (−24% W4A8 PPL) but
+  that was vs a **per-tensor** activation-quant baseline. Hardened against Lambda's **actual per-token
+  INT8 + ChannelQuant KV** (repo's fp16-exact codec), it is **neutral-to-negative at every α**
+  (−3.8% on the GEMM @ α=0.3, +0.6% end-to-end = noise; worse at other α). Per-token quant already
+  absorbs the outliers SmoothQuant migrates. The fold is lossless (correct) but useless here. Earlier
+  "add it" recommendation **retracted**; the pass stays as a documented negative result.
 - **RL-policy methodology → redirect** to the per-tile/KV axis (the existing APA line), where
   diversity is real (0→81% fp16/layer), not weights.
 
-**Rating: Low** as published (allocation); **Scale Folding is a small free host-side win.**
+**Rating: Low.** RAMP is fully closed for Lambda — allocation and Scale Folding both dead once
+measured against the chip's real quant granularity. Only the RL-policy *idea* (redirected) survives.
 
 ---
 
