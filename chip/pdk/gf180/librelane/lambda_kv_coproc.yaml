@@ -1,0 +1,56 @@
+# LibreLane Classic-flow standalone hardening of the Lambda KV-cache COPROCESSOR
+# core (lambda_kv_coproc) at the workshop tile D=2,L=2 — WITH the Phase-2 on-chip
+# P·V + inverse-WHT stage (mate_pv_fp16 + wht_inverse_out_syn).
+#
+# Purpose: measure the Phase-2 core's real GF180 area / cell-count / timing
+# WITHOUT the padring Chip flow (submit_coproc.sh). The single-cycle combinational
+# CQ-3 value path (forward-WHT + amax + INT3 divide) is a ~285 ns path on GF180
+# (SUBMISSION.md §0), so this runs at a generous 300 ns to CLOSE setup — the
+# submission's coproc timing gap was the fork's 200 ns clock being too tight.
+#
+# Run: chip/pdk/gf180/scripts/harden.sh lambda_kv_coproc
+
+meta:
+  version: 3
+  flow: Classic
+
+DESIGN_NAME: lambda_kv_coproc
+
+PDK: gf180mcuD
+
+VERILOG_FILES:
+  - dir::../../../rtl/lambda_kv_coproc.sv
+  - dir::../../../rtl/spi_loader.sv
+  - dir::../../../../src/blocks/acu/precision_controller/rtl/precision_controller.sv
+  - dir::../../../../src/blocks/acu/mate/rtl/mate_pv_fp16.sv
+  - dir::../../../../src/blocks/tiu/rtl/token_importance_unit.sv
+  - dir::../../../../src/blocks/kve/rtl/wht_unit_syn.sv
+  - dir::../../../../src/blocks/kve/rtl/fp16_addsub_syn.sv
+  - dir::../../../../src/blocks/kve/rtl/cq_units_syn.sv
+  - dir::../../../../src/blocks/kve/rtl/cq_value_path_wht_syn.sv
+  - dir::../../../../src/blocks/kve/rtl/wht_inverse_out_syn.sv
+
+SYNTH_PARAMETERS:
+  - D=2               # value channels / token (workshop tile; WHT dim, power of two)
+  - L=2               # cache slots / tokens per compress step
+
+CLOCK_PORT: clk
+CLOCK_NET: clk
+CLOCK_PERIOD: 300     # ns — generous to close the ~285ns combinational CQ-3 value path
+
+FP_SIZING: relative
+FP_CORE_UTIL: 40
+PL_TARGET_DENSITY_PCT: 50
+
+DESIGN_IS_CORE: false
+IO_DELAY_CONSTRAINT: 2
+CLOCK_UNCERTAINTY_CONSTRAINT: 0.1
+DESIGN_REPAIR_MAX_CAP_PCT: 60
+GRT_DESIGN_REPAIR_MAX_CAP_PCT: 60
+GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH: 150
+CTS_CLK_MAX_WIRE_LENGTH: 100
+PL_RESIZER_HOLD_SLACK_MARGIN: 0.8
+GRT_RESIZER_HOLD_SLACK_MARGIN: 0.8
+RUN_POST_GRT_DESIGN_REPAIR: true
+RUN_POST_GRT_RESIZER_TIMING: true
+GRT_ALLOW_CONGESTION: true

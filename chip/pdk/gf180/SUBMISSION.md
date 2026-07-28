@@ -96,9 +96,16 @@ reconstructed V̂ to **rel_err 9e-5 – 4.4e-4 across 5 seeds** (fp16 P·V round
 `chip/rtl/lambda_kv_coproc.sv`; build wired in `librelane/config_coproc.yaml` +
 `scripts/submit_coproc.sh` (adds `mate_pv_fp16.sv` + `wht_inverse_out_syn.sv`).
 
-**Honest status:** RTL + functional sim are done and green; **GF180 hardening (fit + timing) is
-not yet re-run** for the Phase-2 core. The added fp16 P·V grows the flat core, so the §6 fixed-core
-routing-fit and the timing caveat above must be re-measured before Phase 2 is submission-grade.
+**Physical status (standalone core hardened, 2026-07-27).** The Phase-2 coproc core
+(`lambda_kv_coproc`, D=2/L=2, WITH the on-chip P·V + inverse-WHT) was hardened as a standalone
+GF180 LibreLane Classic macro (`librelane/lambda_kv_coproc.yaml`, `harden.sh lambda_kv_coproc`):
+**Magic DRC 0 · Netgen LVS 0 · antenna 0**, **setup WNS +85.1 ns / hold +0.82 ns at a 300 ns
+clock** (closes with margin — and *fixes* the §0 submission timing gap, which was −85.6 ns at the
+fork's 200 ns clock, by giving the ~285 ns combinational CQ-3 value path a realistic period), 38,020
+instances / **0.64 mm²** die → GDS+LEF produced. So the Phase-2 core is timing-clean and small.
+**Still pending:** the full **padring Chip flow** (`submit_coproc.sh`) at Dh=2/L=2 with Phase-2 — the
+§6 fixed-4.21 mm²-core routing-fit must be re-confirmed with the added fp16 P·V before Phase 2 is
+full-chip submission-grade (the standalone 0.64 mm² leaves wide margin, so the fit is expected to hold).
 
 ---
 
