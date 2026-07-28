@@ -4,6 +4,18 @@
 
 # DECISIONS — chip-wide (do not re-litigate unless the premise changed)
 
+- **RAMP (arXiv 2603.17891) evaluated and REJECTED for Lambda** · both of its ideas fail once
+  measured against the chip's real quant. (1) Per-layer weight bit allocation: Qwen2-1.5B layers
+  are near-uniform in weight sensitivity (spread 1.17×) → only ~1.6% gain, and it costs +34% MAC
+  area (up to W8) that a fixed-W4 chip can't even use. (2) **Scale Folding (SmoothQuant/AWQ): a
+  bust** — it showed −24% W4A8 perplexity against a *per-tensor* activation-quant baseline, but
+  Lambda uses **per-token INT8 + ChannelQuant KV**, and hardened against that (repo's fp16-exact
+  codec) it is **neutral-to-negative at every α** (−3.8% GEMM @ α=0.3, +0.6% end-to-end = noise).
+  Per-token quant already absorbs the per-channel outliers SmoothQuant migrates. The fold is
+  mathematically lossless but useless here. Only the RL-policy *idea* survives, redirected to the
+  per-tile/KV precision axis (the APA line). Full 5-experiment study on branch
+  `rev0-ramp-feasibility`: `research/apa-precision-policy/findings/ramp-feasibility.md`. **Meta-lesson:
+  measure any quant "win" against the target's real quant granularity.** · 2026-07-27.
 - **KV-coprocessor gains an on-chip P·V + inverse-WHT stage ("Phase 2")** · the compress-only
   coprocessor (`lambda_kv_coproc`) now also runs the fp16 P·V (`mate_pv_fp16`, `o_rot=Σ_t A[t]·V̂rot[t]`)
   and the single inverse-WHT (`wht_inverse_out_syn`), so the **host supplies only the attention
