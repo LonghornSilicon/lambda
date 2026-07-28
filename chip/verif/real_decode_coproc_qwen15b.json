@@ -1,5 +1,6 @@
 {
   "model": "Qwen2-1.5B",
+  "head_dim": 128,
   "overall_mean_rel_err": 0.14157016914398654,
   "per_layer": [
     {

@@ -1,0 +1,34 @@
+{
+  "model": "Llama-3.2-1B",
+  "head_dim": 64,
+  "overall_mean_rel_err": 0.11577810385153102,
+  "per_layer": [
+    {
+      "layer": 4,
+      "mean_rel_err": 0.10521751063414173,
+      "max_rel_err": 0.2930783278471506,
+      "linearity_max_abs": 3.608224830031759e-16,
+      "heads": 32,
+      "T": 67,
+      "D": 64
+    },
+    {
+      "layer": 8,
+      "mean_rel_err": 0.10946310261808022,
+      "max_rel_err": 0.20824912296395398,
+      "linearity_max_abs": 6.661338147750939e-16,
+      "heads": 32,
+      "T": 67,
+      "D": 64
+    },
+    {
+      "layer": 12,
+      "mean_rel_err": 0.13265369830237111,
+      "max_rel_err": 0.3143879735170488,
+      "linearity_max_abs": 5.056718932472393e-16,
+      "heads": 32,
+      "T": 67,
+      "D": 64
+    }
+  ]
+}

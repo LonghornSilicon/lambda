@@ -76,9 +76,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model-dir", required=True)
     ap.add_argument("--layers", type=int, nargs="+", default=[6, 14, 22])
+    ap.add_argument("--model-name", default=None)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
+    import os as _os
+    _cfg = json.load(open(_os.path.join(args.model_dir, "config.json")))
+    model_name = args.model_name or _cfg.get("_name_or_path") or _os.path.basename(args.model_dir.rstrip("/"))
     tok = AutoTokenizer.from_pretrained(args.model_dir)
     ids = tok(EVAL_TEXT, return_tensors="pt").input_ids
     T = ids.shape[1]
@@ -123,11 +127,12 @@ def main():
         del model
 
     overall = float(np.mean([r["mean_rel_err"] for r in results]))
-    print(f"\nREAL Qwen2-1.5B decode through coproc datapath (D=128): mean rel-err "
+    D0 = results[0]["D"]
+    print(f"\nREAL {model_name} decode through coproc datapath (D={D0}): mean rel-err "
           f"{overall:.4f} across layers {args.layers} — this IS the CQ-3 codec error "
-          f"(the coproc computes attention over V̂; the rest is exact).")
+          f"(the coproc computes attention over V̂; the rest is exact; rotate-once linearity exact).")
     if args.out:
-        json.dump({"model": "Qwen2-1.5B", "overall_mean_rel_err": overall,
+        json.dump({"model": model_name, "head_dim": D0, "overall_mean_rel_err": overall,
                    "per_layer": results}, open(args.out, "w"), indent=2)
 
 
