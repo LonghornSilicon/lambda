@@ -1,0 +1,33 @@
+{
+  "model": "Qwen2-1.5B",
+  "overall_mean_rel_err": 0.14157016914398654,
+  "per_layer": [
+    {
+      "layer": 6,
+      "mean_rel_err": 0.13249631122402059,
+      "max_rel_err": 0.23295708055574318,
+      "linearity_max_abs": 1.3322676295501878e-15,
+      "heads": 12,
+      "T": 66,
+      "D": 128
+    },
+    {
+      "layer": 14,
+      "mean_rel_err": 0.08767538238636476,
+      "max_rel_err": 0.1530294567425138,
+      "linearity_max_abs": 8.881784197001252e-16,
+      "heads": 12,
+      "T": 66,
+      "D": 128
+    },
+    {
+      "layer": 22,
+      "mean_rel_err": 0.2045388138215742,
+      "max_rel_err": 0.31912224303706277,
+      "linearity_max_abs": 8.881784197001252e-16,
+      "heads": 12,
+      "T": 66,
+      "D": 128
+    }
+  ]
+}
