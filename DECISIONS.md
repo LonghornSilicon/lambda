@@ -4,6 +4,16 @@
 
 # DECISIONS — chip-wide (do not re-litigate unless the premise changed)
 
+- **KV-coprocessor gains an on-chip P·V + inverse-WHT stage ("Phase 2")** · the compress-only
+  coprocessor (`lambda_kv_coproc`) now also runs the fp16 P·V (`mate_pv_fp16`, `o_rot=Σ_t A[t]·V̂rot[t]`)
+  and the single inverse-WHT (`wht_inverse_out_syn`), so the **host supplies only the attention
+  weights A[t]** and the chip returns the attention output o[d] (fp32) over the on-die compressed
+  KV — vs. the compress-only chip where the host did all attention math · adds only the P·V MAC
+  (~0.5 mm² at full width, tiny at the D=2 workshop tile), NOT the area-hungry mate_qkt+vecu_softmax
+  that sink the full-datapath fit — a deliberate area-bounded intermediate between the compress-only
+  coprocessor and the full `lambda_acu` datapath · **RTL + functional sim done** (cocotb `test-coproc`,
+  5 seeds, on-chip output streamed out bit-identical, rel_err 9e-5–4.4e-4 vs fp64 reference); **GF180
+  hardening / fit / timing still TODO** (pending a LibreLane run) · 2026-07-27.
 - **Tapeout = SSCS Chipathon 2026 on GF180MCU** (LibreLane multi-macro padring), NOT Sky130 · the
   2026 shuttle PDK is GF180 · 2026-07-21. Sky130 stays as the flagship/dev-vehicle proof.
 - **Tapeout boundary = the decode attention datapath** (Q·Kᵀ→softmax→P·V + KVE + TIU + ACU gate) ·

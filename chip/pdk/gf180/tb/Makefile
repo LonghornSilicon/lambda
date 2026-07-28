@@ -27,7 +27,7 @@ SIM           ?= icarus
 
 RTL   = ../../../rtl
 BLOCKS = ../../../verif/blocks
-ACU    = ../../../../acu
+ACU    = ../../../../src/blocks/acu
 
 # Hardened decode-attention macro RTL instantiated by lambda_acu (block sources
 # of truth: KVE/TIU under chip/verif/blocks, ACU under acu/*/rtl).
@@ -64,10 +64,12 @@ test-fullchip:
 	    SIM_BUILD=sim_build_fullchip
 
 # KV-cache compression coprocessor (KVE cq_value_path_wht_syn + TIU + PC + spi).
-KVE_SYN = ../../../../kve/rtl/wht_unit_syn.sv ../../../../kve/rtl/fp16_addsub_syn.sv \
-          ../../../../kve/rtl/cq_units_syn.sv ../../../../kve/rtl/cq_value_path_wht_syn.sv
+KVE_SYN = ../../../../src/blocks/kve/rtl/wht_unit_syn.sv ../../../../src/blocks/kve/rtl/fp16_addsub_syn.sv \
+          ../../../../src/blocks/kve/rtl/cq_units_syn.sv ../../../../src/blocks/kve/rtl/cq_value_path_wht_syn.sv \
+          ../../../../src/blocks/kve/rtl/wht_inverse_out_syn.sv
 COPROC_SRC = $(KVE_SYN) $(ACU)/precision_controller/rtl/precision_controller.sv \
-             ../../../../tiu/rtl/token_importance_unit.sv
+             $(ACU)/mate/rtl/mate_pv_fp16.sv \
+             ../../../../src/blocks/tiu/rtl/token_importance_unit.sv
 test-coproc:
 	$(MAKE) -f Makefile.cocotb \
 	    TOPLEVEL=chip_core_wrap \

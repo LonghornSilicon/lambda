@@ -77,6 +77,29 @@ independently of the compute clock).
 
 Reproduce: `chip/pdk/gf180/scripts/submit_coproc.sh`.
 
+### 0.1 Phase 2 — on-chip P·V + inverse-WHT (RTL + sim done; hardening pending)
+
+The compressor above offloads the *KV cache* but leaves all attention math to the host.
+**Phase 2** extends `lambda_kv_coproc` so the chip also runs the **P·V reduction on-die**: the
+host now streams only the per-token **attention weights A[t]** (fp16, region `0x0600`) alongside
+V, and the chip returns the **attention output** `o[d] = Σ_t A[t]·V̂[t][d]` (fp32, region `0x1000`).
+Internally it wires the already-signed `mate_pv_fp16` MAC (`o_rot=Σ_t A[t]·V̂rot[t]`, fp16, fp32
+accumulate) into a single `wht_inverse_out_syn` (undo the WHT rotation once) — the FSM gains
+`S_PV → S_PV_W → S_INV`. This is the **area-bounded** intermediate between the compress-only chip
+and the full `lambda_acu` datapath: it adds only the P·V MAC, **not** the area-hungry
+`mate_qkt`+`vecu_softmax` that overflow the workshop core (§6).
+
+**Functional sign-off (cocotb, `make -C chip/pdk/gf180/tb test-coproc`, PASS):** V streamed in,
+compressed, and the on-chip P·V + inverse-WHT attention row streamed back out over SPI
+**bit-identical to the on-chip `out_buf`**, matching a host fp64 reference over the same
+reconstructed V̂ to **rel_err 9e-5 – 4.4e-4 across 5 seeds** (fp16 P·V rounding only). RTL:
+`chip/rtl/lambda_kv_coproc.sv`; build wired in `librelane/config_coproc.yaml` +
+`scripts/submit_coproc.sh` (adds `mate_pv_fp16.sv` + `wht_inverse_out_syn.sv`).
+
+**Honest status:** RTL + functional sim are done and green; **GF180 hardening (fit + timing) is
+not yet re-run** for the Phase-2 core. The added fp16 P·V grows the flat core, so the §6 fixed-core
+routing-fit and the timing caveat above must be re-measured before Phase 2 is submission-grade.
+
 ---
 
 ## 1. What this chip does (the LLM connection)

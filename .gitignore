@@ -39,3 +39,4 @@ venv/
 # cocotb / GLS sim (chip/pdk/gf180/tb)
 **/tb/sim_build*/
 **/tb/results.xml
+ccenv/

@@ -27,7 +27,8 @@ L = 2            # cache slots / tokens
 SCLK, CS_N, MOSI = 0, 1, 2
 MISO_BIT = 3
 CMD_WRITE, CMD_READ, CMD_START, CMD_STATUS = 0x01, 0x02, 0x03, 0x04
-WBASE, VBASE, CBASE, SBASE, HBASE = 0x0300, 0x0400, 0x0800, 0x0A00, 0x0C00
+WBASE, VBASE, ABASE = 0x0300, 0x0400, 0x0600
+CBASE, SBASE, HBASE, OBASE = 0x0800, 0x0A00, 0x0C00, 0x1000
 CLK_NS = 10
 OVERSAMP = 4
 
@@ -38,8 +39,18 @@ def f16_bits(x):
 def bits_f16(b):
     return float(np.uint16(b).view(np.float16))
 
+def bytes_f32(b4):
+    return struct.unpack("<f", bytes(b4))[0]
+
 def s8(b):
     return b - 256 if b >= 128 else b
+
+
+def hadamard(n):
+    H = np.array([[1.0]])
+    while H.shape[0] < n:
+        H = np.block([[H, H], [H, -H]])
+    return H
 
 
 class Spi:
@@ -98,7 +109,8 @@ async def kv_compress_pass(dut):
     spi = Spi(dut)
 
     # ---- host tensors: L value tokens (D fp16 channels) + per-token masses ----
-    rng = np.random.default_rng(7)
+    seed = int(os.environ.get("COPROC_SEED", "7"))
+    rng = np.random.default_rng(seed)
     V = (rng.standard_normal((L, D)) * 0.5).astype(np.float16)   # fp16 value rows
     W = np.array([10, 250, 40, 90][:L], dtype=np.uint8)          # importance masses
 
@@ -109,6 +121,15 @@ async def kv_compress_pass(dut):
             b = f16_bits(V[l, d]); vb += [b & 0xFF, (b >> 8) & 0xFF]
     await spi.write(VBASE, vb)
     await spi.write(WBASE, [int(x) for x in W])
+
+    # per-token attention weights A[t] (fp16) for the on-chip P·V (host supplies
+    # these; the chip does o[d] = Σ_t A[t]·V̂[t][d]). Softmax-like: positive, ~sum 1.
+    a_raw = np.abs(rng.standard_normal(L)) + 0.1
+    A = (a_raw / a_raw.sum()).astype(np.float16)
+    ab = []
+    for l in range(L):
+        b = f16_bits(A[l]); ab += [b & 0xFF, (b >> 8) & 0xFF]
+    await spi.write(ABASE, ab)
 
     # run one compress step
     await spi.start()
@@ -169,8 +190,34 @@ async def kv_compress_pass(dut):
     gate = (deci >> 7) & 1
     dut._log.info(f"precision gate d_fp16 = {gate}")
 
+    # ---- (5) on-chip P·V + inverse-WHT: OUT = attention output o[d] ----------
+    #   o[d] = InvWHT( Σ_t A[t]·V̂rot[t] )[d].  Host supplied A[t]; the chip did the
+    #   fp16 P·V over the reconstructed rotated V̂ and the single inverse WHT.
+    out_raw = await spi.read(OBASE, 4 * D)                     # D fp32, little-endian
+    o_chip = np.array([bytes_f32(out_raw[4 * d:4 * d + 4]) for d in range(D)], dtype=np.float32)
+
+    # SPI readback must be bit-identical to the on-chip out_buf
+    ob = np.array([int(core.out_buf[d].value) & 0xFFFFFFFF for d in range(D)])
+    spi_words = np.array([int.from_bytes(bytes(out_raw[4 * d:4 * d + 4]), "little") for d in range(D)])
+    assert np.array_equal(spi_words, ob), f"SPI OUT != on-chip out_buf\n{spi_words}\n{ob}"
+    dut._log.info("SPI-read OUT bit-identical to on-chip out_buf: True")
+
+    # reference over the SAME reconstructed V̂ the chip produced (vhat, read above):
+    #   sum_vhat = Σ_t A[t]·V̂rot[t] ; o_ref = InvWHT(sum_vhat) = (H·sum_vhat)/D.
+    Hm = hadamard(D)
+    sum_vhat = np.zeros(D, dtype=np.float64)
+    for l in range(L):
+        sum_vhat += float(A[l]) * vhat[l]
+    o_ref = (Hm @ sum_vhat) / D
+    gmax = float(np.max(np.abs(o_ref))) or 1e-9
+    rel = float(np.max(np.abs(o_chip - o_ref))) / gmax
+    dut._log.info(f"A={np.round(A.astype(np.float32),3)}  o_chip={np.round(o_chip,5)}  "
+                  f"o_ref={np.round(o_ref,5)}  rel_err={rel:.2e}")
+    assert rel < 5e-3, f"on-chip P·V+invWHT output out of tol vs reference: {rel:.2e}"
+
     dut._log.info(
-        "KV-COPROC COMPRESS PASS: V streamed in over SPI, compressed to INT3 "
+        "KV-COPROC PASS: V streamed in over SPI, compressed to INT3 "
         f"codes+fp16 scale (readback bit-identical to on-chip), reconstruction "
         f"{'bit-exact' if recon_bitexact else 'within tol'} vs host dequant, TIU "
-        f"evicted the least-important slot, precision gate emitted.")
+        f"evicted the least-important slot, precision gate emitted, and the on-chip "
+        f"P·V + inverse-WHT attention output streamed out (rel_err {rel:.1e} vs reference).")

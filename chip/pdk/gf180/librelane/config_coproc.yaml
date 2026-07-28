@@ -54,14 +54,16 @@ VERILOG_FILES:
 - dir::../src/chip_core.sv             # OUR coproc core override (= chip_core_kv.sv)
 - dir::../src/lambda_kv_coproc.sv      # OUR KV-cache coprocessor top + FSM
 - dir::../src/spi_loader.sv            # OUR 4-wire SPI host loader
-# --- the three coprocessor blocks ---
+# --- the coprocessor blocks ---
 - dir::../src/precision_controller.sv  # ACU precision gate
 - dir::../src/token_importance_unit.sv # TIU H2O importance
+- dir::../src/mate_pv_fp16.sv          # MatE fp16 P·V (Phase 2: on-chip Σ_t A[t]·V̂rot[t])
 # --- KVE value path: SYNTHESIZABLE CQ-3 compressor (no `real`, bit-exact) ---
 - dir::../src/wht_unit_syn.sv
 - dir::../src/fp16_addsub_syn.sv
 - dir::../src/cq_units_syn.sv
 - dir::../src/cq_value_path_wht_syn.sv
+- dir::../src/wht_inverse_out_syn.sv   # inverse-WHT output stage (Phase 2: undo rotation once)
 
 PRIMARY_GDSII_STREAMOUT_TOOL: klayout
 

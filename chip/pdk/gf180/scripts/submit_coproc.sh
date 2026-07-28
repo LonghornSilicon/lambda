@@ -32,12 +32,14 @@ SRC="$FORK/src"
 cp "$ROOT/chip/rtl/chip_core_kv.sv"        "$SRC/chip_core.sv"     # coproc core (replaces fork's)
 cp "$ROOT/chip/rtl/lambda_kv_coproc.sv"    "$SRC/lambda_kv_coproc.sv"
 cp "$ROOT/chip/rtl/spi_loader.sv"          "$SRC/spi_loader.sv"
-cp "$ROOT/acu/precision_controller/rtl/precision_controller.sv" "$SRC/precision_controller.sv"
-cp "$ROOT/tiu/rtl/token_importance_unit.sv" "$SRC/token_importance_unit.sv"
-cp "$ROOT/kve/rtl/wht_unit_syn.sv"          "$SRC/wht_unit_syn.sv"
-cp "$ROOT/kve/rtl/fp16_addsub_syn.sv"       "$SRC/fp16_addsub_syn.sv"
-cp "$ROOT/kve/rtl/cq_units_syn.sv"          "$SRC/cq_units_syn.sv"
-cp "$ROOT/kve/rtl/cq_value_path_wht_syn.sv" "$SRC/cq_value_path_wht_syn.sv"
+cp "$ROOT/src/blocks/acu/precision_controller/rtl/precision_controller.sv" "$SRC/precision_controller.sv"
+cp "$ROOT/src/blocks/acu/mate/rtl/mate_pv_fp16.sv"      "$SRC/mate_pv_fp16.sv"   # Phase 2: on-chip P·V
+cp "$ROOT/src/blocks/tiu/rtl/token_importance_unit.sv" "$SRC/token_importance_unit.sv"
+cp "$ROOT/src/blocks/kve/rtl/wht_unit_syn.sv"          "$SRC/wht_unit_syn.sv"
+cp "$ROOT/src/blocks/kve/rtl/fp16_addsub_syn.sv"       "$SRC/fp16_addsub_syn.sv"
+cp "$ROOT/src/blocks/kve/rtl/cq_units_syn.sv"          "$SRC/cq_units_syn.sv"
+cp "$ROOT/src/blocks/kve/rtl/cq_value_path_wht_syn.sv" "$SRC/cq_value_path_wht_syn.sv"
+cp "$ROOT/src/blocks/kve/rtl/wht_inverse_out_syn.sv"   "$SRC/wht_inverse_out_syn.sv"  # Phase 2: inverse-WHT
 cp "$GF180/librelane/config_coproc.yaml"   "$FORK/librelane/config.yaml"
 
 # Drop the port-less decorative id/logo macros (SYNTH_HIERARCHY_MODE: keep still
