@@ -5,13 +5,25 @@ Enforces docs/REVISION_SYNC_SOP.md §5 so every block is clean and succinct in t
 letting team leads coordinate versioned changes without per-block surprises.
 
 Levels:
-  ERROR — a required file/dir is missing. Exit code 1.
-  WARN  — a convention deviation (filename schema, dangling config, date precision). Exit 0
-          unless --strict.
+  ERROR  — a required file/dir is missing. Exit code 1.
+  WARN   — a convention deviation (filename schema, dangling config, date precision). Exit 0
+           unless --strict.
+  ADVISE — an RTL-conventions nudge (docs/rtl_conventions.md). Opt-in, purely advisory:
+           NEVER affects the exit code (not even under --strict), so it can never fail an
+           existing, not-yet-migrated block. See --check-rtl-conventions below.
 
 Usage:
-  python3 scripts/check_block_structure.py            # report; exit 1 on any ERROR
-  python3 scripts/check_block_structure.py --strict   # exit 1 on ERROR or WARN
+  python3 scripts/check_block_structure.py                        # report; exit 1 on any ERROR
+  python3 scripts/check_block_structure.py --strict               # exit 1 on ERROR or WARN
+  python3 scripts/check_block_structure.py --check-rtl-conventions  # + advisory RTL-conv scan
+  python3 scripts/check_block_structure.py --check-rtl-conventions --strict-rtl-conventions
+                                                                 # promote RTL-conv ADVISE->WARN
+                                                                 # (blocking under --strict; for
+                                                                 #  future use once blocks migrate)
+
+The RTL-conventions scan (docs/rtl_conventions.md) is OFF by default and ADVISORY when on —
+it does not reorganize or fail the proven, timing-closed blocks; it only reports how far each
+block is from the mirrored-tree / interface-taxonomy conventions for the incoming cohort.
 
 Stdlib only. Locates the monorepo root via this file's path.
 """
@@ -64,6 +76,10 @@ def err(block: str, msg: str) -> None:
 
 def warn(block: str, msg: str) -> None:
     findings.append(("WARN", block, msg))
+
+
+def advise(block: str, msg: str) -> None:
+    findings.append(("ADVISE", block, msg))
 
 
 def check_functional(block: str) -> None:
@@ -138,14 +154,70 @@ def check_decision_dates(block: str, bdir: Path) -> None:
                         f"...{loose.group(0).strip()}")
 
 
+# ---------------------------------------------------------------------------
+# Opt-in RTL-conventions scan (docs/rtl_conventions.md). ADVISORY by default —
+# NEVER gates the exit code, so it can't fail a not-yet-migrated block.
+# `--strict-rtl-conventions` promotes these to WARN (blocking under --strict);
+# that switch is for future use once blocks have migrated.
+# ---------------------------------------------------------------------------
+MODPORT_RE = re.compile(r"\bmodport\s+([A-Za-z_]\w*)")
+
+
+def check_rtl_conventions(block: str, promote: bool) -> None:
+    """Advisory nudges toward docs/rtl_conventions.md. Additive; presence-only."""
+    lvl = warn if promote else advise
+    bdir = ROOT / bpath(block)
+    rtldir = bdir / "rtl"
+    if not rtldir.is_dir():
+        return
+
+    # §2 — one shared <block>_pkg.sv{,h} package.
+    if not list(rtldir.rglob("*_pkg.sv")) and not list(rtldir.rglob("*_pkg.svh")):
+        lvl(block, "rtl-conv §2: no <block>_pkg.sv{,h} shared package found")
+
+    # §2 — <mod>_if.sv interfaces.
+    ifs = list(rtldir.rglob("*_if.sv"))
+    if not ifs:
+        lvl(block, "rtl-conv §2: no <mod>_if.sv interface files")
+
+    # §2 — modport <a>_<b> naming (only flag interfaces that exist).
+    for iff in ifs:
+        try:
+            text = iff.read_text(errors="ignore")
+        except OSError:
+            continue
+        for mp in MODPORT_RE.findall(text):
+            if "_" not in mp:
+                lvl(block, f"rtl-conv §2: modport '{mp}' in "
+                           f"{iff.relative_to(ROOT)} is not <a>_<b>")
+
+    # §1 — mirrored include/ <-> rtl/ <-> tb/ tree (subpath-shared).
+    if not (rtldir / "include").is_dir():
+        lvl(block, "rtl-conv §1: no rtl/include/ tree (mirrored include↔rtl↔tb)")
+    if not (rtldir / "tb").is_dir():
+        lvl(block, "rtl-conv §1: no rtl/tb/ tree (mirrored include↔rtl↔tb)")
+
+    # §3 — per-top ordered .f filelists.
+    if not list(rtldir.rglob("*.f")):
+        lvl(block, "rtl-conv §3: no per-top .f filelist(s) under rtl/")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--strict", action="store_true", help="exit 1 on WARN too")
+    ap.add_argument("--check-rtl-conventions", action="store_true",
+                    help="also run the advisory RTL-conventions scan "
+                         "(docs/rtl_conventions.md); ADVISE findings never gate")
+    ap.add_argument("--strict-rtl-conventions", action="store_true",
+                    help="promote RTL-conv ADVISE->WARN (blocking under --strict); "
+                         "future use once blocks migrate")
     args = ap.parse_args()
 
     for b in FUNCTIONAL_BLOCKS:
         if (ROOT / bpath(b)).is_dir():
             check_functional(b)
+            if args.check_rtl_conventions:
+                check_rtl_conventions(b, promote=args.strict_rtl_conventions)
         else:
             err(b, "block directory does not exist")
     for b in INTEGRATION_BLOCKS:
@@ -154,10 +226,13 @@ def main() -> int:
 
     errors = [f for f in findings if f[0] == "ERROR"]
     warns = [f for f in findings if f[0] == "WARN"]
+    advises = [f for f in findings if f[0] == "ADVISE"]
     for level, block, msg in sorted(findings):
-        print(f"{level:5} [{block}] {msg}")
-    print(f"\n{len(errors)} error(s), {len(warns)} warning(s)")
+        print(f"{level:6} [{block}] {msg}")
+    print(f"\n{len(errors)} error(s), {len(warns)} warning(s), "
+          f"{len(advises)} advisory")
 
+    # ADVISE never gates — only ERROR (always) and WARN (under --strict) do.
     if errors or (args.strict and warns):
         return 1
     return 0
