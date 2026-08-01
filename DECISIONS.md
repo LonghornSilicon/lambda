@@ -4,6 +4,21 @@
 
 # DECISIONS — chip-wide (do not re-litigate unless the premise changed)
 
+- **RTL-organization conventions adopted (mirrored tree + interface taxonomy + ordered `.f` +
+  lint-gated style)** · borrowed/trimmed from the peer teaching-tapeout repo Purdue-SoCET/atalla to
+  make the repo legible for the incoming cohort: (1) mirrored `include↔rtl↔tb` trees sharing a
+  per-module subpath so ONE generic target (`make {lint,test} MOD=<mod>`) builds any module by name;
+  (2) SV interface taxonomy — `<mod>_if.sv` + shared `<block>_pkg` + `<mod>_params.svh`, `modport
+  <a>_<b>` named for the two modules it connects; (3) one ordered per-top `.f` consumed by BOTH sim
+  and LibreLane so they never disagree on compile order; (4) a SHALL/SHOULD/MAY style guide ENFORCED
+  by a Verilator `--lint-only` CI gate (the enforcement is the point — atalla had the guide, not the
+  gate). **ADDITIVE ONLY:** no existing block was reorganized; conventions apply to NEW modules and
+  are the migration target for existing ones. Spec + runnable template (`make test MOD=regadd` passes
+  under iverilog 12 + cocotb 2.0.1) in `docs/rtl_conventions.md` + `docs/rtl_conventions_template/`;
+  structure check gains opt-in advisory `--check-rtl-conventions`; lint CI
+  (`.github/workflows/rtl-lint.yml`) ships SOFT (non-blocking) so it can't red-wall proven blocks.
+  Migrating existing blocks to the mirrored tree is proposed but deliberately NOT done here. ·
+  2026-08-01.
 - **RAMP (arXiv 2603.17891) evaluated and REJECTED for Lambda** · both of its ideas fail once
   measured against the chip's real quant. (1) Per-layer weight bit allocation: Qwen2-1.5B layers
   are near-uniform in weight sensitivity (spread 1.17×) → only ~1.6% gain, and it costs +34% MAC
